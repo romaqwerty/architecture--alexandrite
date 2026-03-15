@@ -1,0 +1,15 @@
+@startuml
+'https://plantuml.com/sequence-diagram
+
+autonumber
+
+participant "MES API" as mapi
+participant "Message Queue" as queue
+participant "MES DB" as db
+participant "Cache" as cache
+
+queue -> mapi: New order message
+mapi -> db: Save new order
+mapi -> cache: Add new order to the orders list
+
+@enduml

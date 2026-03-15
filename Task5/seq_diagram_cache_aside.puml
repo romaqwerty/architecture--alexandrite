@@ -1,0 +1,54 @@
+@startuml
+'https://plantuml.com/sequence-diagram
+
+autonumber
+
+actor Operator as oper
+participant "MES API" as mapi
+participant "Message Queue" as queue
+participant "MES DB" as db
+participant "Cache" as cache
+
+oper -> mapi: Get orders list
+mapi -> cache: Get orders list
+
+alt Cache returns no data
+cache --> mapi: No data
+mapi -> db: Get orders list
+db --> mapi: Actual orders list
+note right
+Если данных нет - запросы выполняются быстро,
+в крайнем случае добавим таймаут
+на повторный поход в базу
+end note
+mapi -> cache: Put orders list
+else
+cache --> mapi: Cached orders list
+end
+mapi --> oper: Actual orders list
+oper -> mapi: Tries to acquire order from list
+mapi -> cache: Contains order in list?
+
+alt Order is still in list
+cache --> mapi: Yes, order is still in list
+mapi -> db: Tries to assign order to operator
+    alt Order is not acquired
+        db --> mapi: acquire ok
+        mapi -> cache: Remove order from list
+        mapi --> oper: Order is yours
+    else
+        db --> mapi: acquire failed
+        mapi --> oper: Order is already acquired!
+        note right
+        Не чистим кеш, он уже удален их кеша опередившим оператором
+        end note
+    end
+else
+cache --> mapi: No, order is not in list
+mapi --> oper: Order is already acquired!
+note right
+Ничего страшного, если кеш сбросился, даже если заказ свободен.
+Он будет восстановлен на следующем запросе списка.
+end note
+end
+@enduml
